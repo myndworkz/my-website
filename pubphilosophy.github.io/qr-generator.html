@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pub Philosophy QR Code Generator</title>
+  <!-- Real QR Code Matrix Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: #fdfbf7;
+      color: #14532d;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+      margin: 0;
+    }
+    h1 {
+      font-size: 1.35rem;
+      margin-bottom: 0.4rem;
+    }
+    p {
+      font-size: 0.9rem;
+      color: #374151;
+      max-width: 520px;
+      text-align: center;
+      margin-bottom: 1.25rem;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+    }
+    label.btn, button.btn {
+      background: #14532d;
+      color: #ffffff;
+      border: none;
+      padding: 0.65rem 1.15rem;
+      border-radius: 9999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      box-shadow: 0 4px 12px rgba(20, 83, 45, 0.2);
+    }
+    label.btn:hover, button.btn:hover {
+      background: #166534;
+    }
+    input[type="file"] {
+      display: none;
+    }
+    canvas#badge-canvas {
+      max-width: 100%;
+      height: auto;
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+      background: #fdfbf7;
+    }
+    #hidden-qr {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Pub Philosophy — Scannable QR Badge</h1>
+  <p>
+    Encodes <strong>https://pubphilosophy.uk</strong> with 30% High Error Correction so your center emblem scans reliably on any phone.
+  </p>
+
+  <div class="controls">
+    <label class="btn">
+      Upload Center Emblem (IMG-20260911-WA0001.jpg)
+      <input type="file" id="logo-input" accept="image/*" />
+    </label>
+    <button class="btn" id="download-btn" type="button">Download High-Res PNG</button>
+  </div>
+
+  <!-- Off-screen container for qrcode.js -->
+  <div id="hidden-qr"></div>
+
+  <!-- Final Print-Ready Canvas -->
+  <canvas id="badge-canvas" width="1000" height="1080"></canvas>
+
+  <script>
+    const TARGET_URL = "https://pubphilosophy.uk";
+    const GREEN = "#14532d";
+    const CREAM = "#fdfbf7";
+
+    // Default fallback vector icon (heart-tree-A motif) until you upload IMG-20260911-WA0001.jpg
+    const defaultEmblemSvg = "data:image/svg+xml;utf8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="96" fill="#fdfbf7" stroke="#14532d" stroke-width="6"/>
+        <path d="M100 165 C55 130 28 98 28 65 C28 42 46 26 68 26 C82 26 94 34 100 45 C106 34 118 26 132 26 C154 26 172 42 172 65 C172 98 145 130 100 165 Z" fill="none" stroke="#14532d" stroke-width="8"/>
+        <circle cx="100" cy="95" r="30" fill="none" stroke="#14532d" stroke-width="7"/>
+        <path d="M100 68 L82 120 M100 68 L118 120 M86 105 L114 105" stroke="#14532d" stroke-width="7" stroke-linecap="round"/>
+      </svg>
+    `);
+
+    let logoImg = new Image();
+    logoImg.src = defaultEmblemSvg;
+    logoImg.onload = () => renderBadge();
+
+    // Generate real QR matrix at High Error Correction (Level H = 30%)
+    const hiddenQr = document.getElementById("hidden-qr");
+    new QRCode(hiddenQr, {
+      text: TARGET_URL,
+      width: 520,
+      height: 520,
+      colorDark: GREEN,
+      colorLight: CREAM,
+      correctLevel: QRCode.CorrectLevel.H
+    });
+
+    function drawCurvedText(ctx, text, cx, cy, radius, startAngle, endAngle, bottom = false) {
+      ctx.save();
+      ctx.fillStyle = GREEN;
+      ctx.font = "900 54px Georgia, 'Times New Roman', serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const chars = text.split("");
+      const step = (endAngle - startAngle) / Math.max(1, chars.length - 1);
+
+      chars.forEach((ch, i) => {
+        const angle = startAngle + i * step;
+        ctx.save();
+        ctx.translate(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+        ctx.rotate(bottom ? angle - Math.PI / 2 : angle + Math.PI / 2);
+        ctx.fillText(ch, 0, 0);
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
+    function renderBadge() {
+      const canvas = document.getElementById("badge-canvas");
+      const ctx = canvas.getContext("2d");
+      const cx = 500, cy = 490, outerR = 455;
+
+      // Clear background
+      ctx.fillStyle = CREAM;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Outer & inner forest-green ring
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = GREEN;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR - 14, 0, Math.PI * 2);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = GREEN;
+      ctx.stroke();
+      ctx.restore();
+
+      // Top & bottom curved text in forest green
+      drawCurvedText(ctx, "PUB PHILOSOPHY", cx, cy, 385, -Math.PI * 0.77, -Math.PI * 0.23, false);
+      drawCurvedText(ctx, "NATURAL PHILOSOPHY", cx, cy, 392, Math.PI * 0.78, Math.PI * 0.22, true);
+
+      // Small Welsh Flag (left) & Dialogue Icon (right)
+      drawWelshFlag(ctx, 92, cy - 22, 58, 38);
+      drawSpeechBubble(ctx, 878, cy, 24);
+
+      // Draw real scannable QR code in center with clean quiet zone
+      const qrCanvas = hiddenQr.querySelector("canvas");
+      if (qrCanvas) {
+        const qrSize = 460;
+        const qx = cx - qrSize / 2;
+        const qy = cy - qrSize / 2;
+
+        // Quiet zone padding so scanners lock on immediately
+        ctx.fillStyle = CREAM;
+        ctx.fillRect(qx - 18, qy - 18, qrSize + 36, qrSize + 36);
+        ctx.drawImage(qrCanvas, qx, qy, qrSize, qrSize);
+
+        // Center Emblem (kept at ~21% of QR width so 30% ECC scans reliably)
+        if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
+          const badgeSize = 112;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, badgeSize / 2 + 6, 0, Math.PI * 2);
+          ctx.fillStyle = CREAM;
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = GREEN;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, badgeSize / 2, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(logoImg, cx - badgeSize / 2, cy - badgeSize / 2, badgeSize, badgeSize);
+          ctx.restore();
+        }
+      }
+
+      // Bottom URL caption
+      ctx.fillStyle = GREEN;
+      ctx.font = "800 46px Georgia, 'Times New Roman', serif";
+      ctx.textAlign = "center";
+      ctx.fillText("pubphilosophy.uk", cx, 1015);
+    }
+
+    function drawWelshFlag(ctx, x, y, w, h) {
+      ctx.save();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, y, w, h / 2);
+      ctx.fillStyle = "#00ab39";
+      ctx.fillRect(x, y + h / 2, w, h / 2);
+      ctx.fillStyle = "#d30731";
+      ctx.beginPath();
+      ctx.arc(x + w / 2, y + h / 2, h * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = GREEN;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+      ctx.restore();
+    }
+
+    function drawSpeechBubble(ctx, x, y, r) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = CREAM;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = GREEN;
+      ctx.stroke();
+      ctx.fillStyle = GREEN;
+      [-8, 0, 8].forEach(dx => {
+        ctx.beginPath();
+        ctx.arc(x + dx, y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    // Upload custom emblem image (e.g. IMG-20260911-WA0001.jpg)
+    document.getElementById("logo-input").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        logoImg = new Image();
+        logoImg.onload = () => renderBadge();
+        logoImg.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Download PNG
+    document.getElementById("download-btn").addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.download = "pubphilosophy-qr.png";
+      link.href = document.getElementById("badge-canvas").toDataURL("image/png");
+      link.click();
+    });
+
+    // Initial render once QR library finishes drawing
+    setTimeout(renderBadge, 150);
+  </script>
+</body>
+</html>
